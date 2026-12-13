@@ -47,6 +47,8 @@ jobs:
         run: cargo fmt --all -- --check --color always
       - name: Run clippy
         run: cargo clippy --all-features --workspace -- -D warnings
+      - name: Run clippy (blocking drivers)
+        run: cargo clippy -p drivers --features log-04 -- -D warnings
       - name: Run sccache stat for check
         shell: bash
         run: ${SCCACHE_PATH} --show-stats

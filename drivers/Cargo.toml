@@ -19,6 +19,7 @@ log-04 = ["dep:log"]
 embedded-io = { version = "0.7.1", features = ["alloc"] }
 libm = "0.2.16"
 embedded-hal = { version = "1.0.0" }
+maybe-async = "0.2.11"
 bitflags = "2.13.2"
 num_enum = { version = "0.7.6", default-features = false }
 # Optional dependencies for async feature

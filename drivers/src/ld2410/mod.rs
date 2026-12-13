@@ -242,20 +242,14 @@ impl Command {
 }
 
 pub struct PollingConfig {
-    /// Milliseconds to wait between polling attempts (blocking driver) or before
-    /// reading the ACK (async driver).
+    /// Milliseconds to wait after sending a command before reading the ACK.
+    /// Callers apply their own overall timeout (e.g. `embassy_time::with_timeout`).
     pub delay_ms: u32,
-    /// Maximum total wait time in milliseconds (blocking driver only; async callers
-    /// apply their own timeout via `embassy_time::with_timeout`).
-    pub timeout_ms: u32,
 }
 
 impl Default for PollingConfig {
     fn default() -> Self {
-        Self {
-            delay_ms: 50,
-            timeout_ms: 500,
-        }
+        Self { delay_ms: 50 }
     }
 }
 
@@ -279,8 +273,8 @@ where
 }
 
 /// LD2410 24 GHz radar sensor driver. Works with any UART that implements
-/// `embedded_io::{Read, Write}` (see `blocking` module) or
-/// `embedded_io_async::{Read, Write}` (see `asynch` module, requires `async` feature).
+/// `embedded_io::{Read, Write}` (default) or
+/// `embedded_io_async::{Read, Write}` (with the `async` feature).
 pub struct LD2410<UART, DELAY> {
     pub(crate) uart: UART,
     pub(crate) buf: [u8; LD2410_BUFFER_SIZE],
@@ -299,7 +293,4 @@ impl<UART, DELAY> LD2410<UART, DELAY> {
     }
 }
 
-#[cfg(feature = "async")]
-pub mod asynch;
-#[cfg(not(feature = "async"))]
-pub mod blocking;
+mod driver;

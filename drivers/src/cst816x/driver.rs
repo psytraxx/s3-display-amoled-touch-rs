@@ -2,10 +2,13 @@ use super::{
     CST816S_ADDRESS, ChipID, Event, Gesture, IrqControl, MotionMask, TouchData, TouchSensorError,
 };
 use embedded_hal::digital::{InputPin, OutputPin};
-use embedded_hal_async::delay::DelayNs;
-use embedded_hal_async::i2c::I2c;
+#[cfg(not(feature = "async"))]
+use embedded_hal::{delay::DelayNs, i2c::I2c};
+#[cfg(feature = "async")]
+use embedded_hal_async::{delay::DelayNs, i2c::I2c};
 
-/// Async implementation of the CST816x driver.
+/// CST816x driver implementation, async with the `async` feature and blocking otherwise.
+#[cfg_attr(not(feature = "async"), maybe_async::must_be_sync)]
 impl<I2C, PIN, RST, DELAY> super::CST816x<I2C, PIN, RST, DELAY>
 where
     I2C: I2c,

@@ -8,6 +8,13 @@
 //! - **Radar**: LD2410 human presence sensor via UART
 //! - **PMU**: BQ25896 battery charger via I2C
 
+use embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice;
+use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
+use esp_hal::{Async, i2c::master::I2c};
+
+/// A device handle on the I2C bus shared by the touchpad and PMU.
+pub type SharedI2cDevice = I2cDevice<'static, CriticalSectionRawMutex, I2c<'static, Async>>;
+
 pub mod display;
 pub mod pmu;
 pub mod radar;

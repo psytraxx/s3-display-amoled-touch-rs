@@ -5,21 +5,14 @@
 
 use drivers::cst816x::CST816x;
 use drivers::cst816x::IrqControl;
-use embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice;
-use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_time::Delay;
-use esp_hal::Async;
 use esp_hal::gpio::{AnyPin, Input, InputConfig, Output, Pull};
-use esp_hal::i2c::master::I2c;
 use log::info;
 
+use super::SharedI2cDevice;
+
 /// Type alias for the CST816x touchpad driver instance
-pub type Touchpad = CST816x<
-    I2cDevice<'static, CriticalSectionRawMutex, I2c<'static, Async>>,
-    Input<'static>,
-    Output<'static>,
-    Delay,
->;
+pub type Touchpad = CST816x<SharedI2cDevice, Input<'static>, Output<'static>, Delay>;
 
 /// Initializes and configures the CST816x capacitive touchpad.
 ///
@@ -43,10 +36,7 @@ pub type Touchpad = CST816x<
 /// # Panics
 ///
 /// Panics if any initialization step fails.
-pub async fn initialize_touchpad(
-    i2c_device: I2cDevice<'static, CriticalSectionRawMutex, I2c<'static, Async>>,
-    touch: AnyPin<'static>,
-) -> Touchpad {
+pub async fn initialize_touchpad(i2c_device: SharedI2cDevice, touch: AnyPin<'static>) -> Touchpad {
     // Configure the GPIO pin used for touch input (no pull-up/down)
     let touch_pin = Input::new(touch, InputConfig::default().with_pull(Pull::None));
     let mut touchpad = CST816x::new(i2c_device, touch_pin, None, Delay);
