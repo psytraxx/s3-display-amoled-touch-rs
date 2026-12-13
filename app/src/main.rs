@@ -49,17 +49,18 @@ mod slint_backend;
 /// Main entry point for the application
 #[esp_rtos::main]
 async fn main(spawner: Spawner) {
-    esp_println::logger::init_logger_from_env();
-
     // Initialize peripherals and configure the CPU clock
     let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::_240MHz));
 
-    // Reserve memory for dynamic allocations
-    esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 73744);
+    // Route log output over USB-Serial-JTAG (the port espflash monitors)
+    esp_log::init_usb!(peripherals);
 
-    // Set up the timer group and software interrupt for the embassy executor
+    // Reserve memory for dynamic allocations
+    esp_alloc::heap_allocator!(#[esp_hal::ram(reclaimed)] size: 65552);
+
+    // Set up the timer group for the embassy executor
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     info!("Embassy initialized!");
 
     // Initialize the PSRAM allocator for extra memory requirements

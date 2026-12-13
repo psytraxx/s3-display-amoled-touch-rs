@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 This is an embedded Rust project for the LilyGo T-Display-S3 AMOLED Plus development board. It targets the ESP32-S3 microcontroller (xtensa architecture) and integrates display, touch, radar sensor, and power management capabilities with a GUI built using Slint.
 
 **Target Platform**: ESP32-S3 (xtensa-esp32s3-none-elf)
-**Toolchain**: ESP Rust toolchain (channel = "esp")
+**Toolchain**: esp-rs Xtensa Rust 1.100.0.0 (channel = "esp-1.100", pinned in `rust-toolchain.toml`)
 **Main Dependencies**: esp-hal, esp-rtos, embassy, Slint UI framework
 
 ## Code Quality
@@ -30,6 +30,14 @@ Before pushing any commits, update `CHANGELOG.md` with an entry describing the c
 ## Build Commands
 
 Build and flash require sourcing ESP toolchain environment first (`source ~/export-esp.sh`).
+
+`rust-toolchain.toml` pins the `esp-1.100` channel. Install it under that name with:
+
+```bash
+espup install --name esp-1.100 --toolchain-version 1.100.0.0
+```
+
+CI installs the same name and version via `esp-rs/xtensa-toolchain`; keep the workflow and `rust-toolchain.toml` in step when bumping.
 
 ### Build
 ```bash
@@ -112,7 +120,7 @@ All I2C devices share a single bus using `embassy_embedded_hal::shared_bus` with
 
 ### Memory Configuration
 
-- **Heap**: Custom DRAM allocation (73744 bytes in `.dram2_uninit` section)
+- **Heap**: 65,552 bytes of DRAM placed in the RAM reclaimed from the bootloader (`#[esp_hal::ram(reclaimed)]`); esp-bootloader-esp-idf 0.7 shrank that region to exactly this size on the S3, so the heap cannot grow there. For more DRAM, add a second `esp_alloc::heap_allocator!` region in regular DRAM
 - **PSRAM**: Octal PSRAM enabled for additional memory (configured via `ESP_HAL_CONFIG_PSRAM_MODE`)
 - **Profile**: Even debug builds use optimization level "s" for size (ESP32 debug is too slow)
 
@@ -135,13 +143,17 @@ The `drivers` crate provides both sync and async APIs:
 - Use `async` feature flag to enable async methods
 - Both blocking (`BlockingRegisterDevice`) and async (`AsyncRegisterDevice`) register access patterns
 
+### Logging
+
+`esp_log::init_usb!(peripherals)` (right after `esp_hal::init`) routes `log` output over USB-Serial-JTAG, the `/dev/ttyACM*` port espflash monitors. esp-println and esp-backtrace's `println` feature are deprecated; esp-backtrace reports panics through `log-04`. The level comes from `ESP_LOG` in `.cargo/config.toml` at build time.
+
 ### Linker Configuration
 
 Custom linker setup in `app/build.rs` provides helpful error messages for common issues (missing defmt, scheduler problems, etc.). The `-Tlinkall.x` linker script must be last.
 
 ## Development Environment Setup
 
-1. Install ESP Rust toolchain and espflash
+1. Install the ESP Rust toolchain (`esp-1.100`, see above) and espflash
 2. Ensure `~/export-esp.sh` exists and exports ESP toolchain environment
 3. Use nightly Rust with `static_cell` nightly features
 
