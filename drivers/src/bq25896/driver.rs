@@ -1,11 +1,15 @@
 use super::*;
 use alloc::{format, string::String};
+#[cfg(not(feature = "async"))]
+use embedded_hal::i2c::I2c;
+#[cfg(feature = "async")]
 use embedded_hal_async::i2c::I2c;
 use libm::{log, round};
 
-/// Async implementation of the BQ25896 driver.
+/// BQ25896 driver implementation, async with the `async` feature and blocking otherwise.
 ///
 /// See <https://github.com/Xinyuan-LilyGO/LilyGo-AMOLED-Series/blob/master/libdeps/XPowersLib/src/PowersBQ25896.tpp>
+#[cfg_attr(not(feature = "async"), maybe_async::must_be_sync)]
 impl<I2C> BQ25896<I2C>
 where
     I2C: I2c,
@@ -1042,110 +1046,109 @@ where
         } else {
             "No"
         };
-        let text = format!(
+        let charge_status = self.get_charge_status().await?;
+        let bus_status = self.get_bus_status().await?;
+        let power_good = self.is_power_good().await?;
+        let charge_enabled = self.is_charge_enabled().await?;
+        let battery_voltage = self.get_battery_voltage().await?;
+        let battery_percentage = self.get_battery_percentage().await?;
+        let charge_current = self.get_charge_current().await?;
+        let temperature = self.get_temperature().await?;
+        let ntc_status_string = self.get_ntc_status_string().await?;
+        let fast_charge_current_limit = self.get_fast_charge_current_limit().await?;
+        let precharge_current = self.get_precharge_current().await?;
+        let termination_current = self.get_termination_current().await?;
+        let charge_target_voltage = self.get_charge_target_voltage().await?;
+        let fast_charge_timer = self.get_fast_charge_timer().await?;
+        let vbus_voltage = self.get_vbus_voltage().await?;
+        let vbus_good = self.is_vbus_good().await?;
+        let input_current_limit = self.get_input_current_limit().await?;
+        let input_current_optimizer = self.is_input_current_optimizer().await?;
+        let input_current_limit_in_effect = self.get_input_current_limit_in_effect().await?;
+        let dynamic_power_management = self.is_dynamic_power_management().await?;
+        let input_current_limit_active = self.is_input_current_limit().await?;
+        let sys_voltage = self.get_sys_voltage().await?;
+        let sys_power_down_voltage = self.get_sys_power_down_voltage().await?;
+        let thermal_regulation = if self.is_thermal_regulation_normal().await? {
+            "Normal"
+        } else {
+            "Active"
+        };
+        let otg_enabled = self.is_otg_enabled().await?;
+        let hiz_mode = self.is_hiz_mode().await?;
+        let bat_load_enabled = self.is_bat_load_enabled().await?;
+        let boost_freq = self.get_boost_freq().await?;
+        let charging_safety_timer_enabled = self.is_charging_safety_timer_enabled().await?;
+        let charging_termination_enabled = self.is_charging_termination_enabled().await?;
+        let automatic_input_detection_enabled = self.is_automatic_input_detection_enabled().await?;
+        let watchdog_fault = self.is_watchdog_fault().await?;
+        let boost_fault = self.is_boost_fault().await?;
+        let charge_fault = self.get_charge_fault().await?;
+        let battery_fault = self.is_battery_fault().await?;
+        let ntc_fault = self.is_ntc_fault().await?;
+        let chip_id = self.get_chip_id().await?;
+        let device_config = self.get_device_config().await?;
+        let temperature_profile = if self.get_temperature_profile().await? {
+            "JEITA"
+        } else {
+            "Standard"
+        };
+
+        Ok(format!(
             "═══ POWER STATUS ═══\n\
-            CHG state: {}\n\
-            USB PlugIn: {}\n\
-            Bus state: {}\n\
-            Power good: {}\n\
-            Charging enabled: {}\n\
+            CHG state: {charge_status}\n\
+            USB PlugIn: {is_vbus_present}\n\
+            Bus state: {bus_status}\n\
+            Power good: {power_good}\n\
+            Charging enabled: {charge_enabled}\n\
             \n\
             ═══ BATTERY ═══\n\
-            Voltage: {}mV ({}%)\n\
-            Charge current: {}mA\n\
-            Temperature: {:.1}°C\n\
-            NTC status: {}\n\
+            Voltage: {battery_voltage}mV ({battery_percentage}%)\n\
+            Charge current: {charge_current}mA\n\
+            Temperature: {temperature:.1}°C\n\
+            NTC status: {ntc_status_string}\n\
             \n\
             ═══ CHARGER CONFIG ═══\n\
-            Fast charge limit: {}mA\n\
-            Precharge current: {}mA\n\
-            Termination current: {}mA\n\
-            Target voltage: {}mV\n\
-            Fast charge timer: {}\n\
+            Fast charge limit: {fast_charge_current_limit}mA\n\
+            Precharge current: {precharge_current}mA\n\
+            Termination current: {termination_current}mA\n\
+            Target voltage: {charge_target_voltage}mV\n\
+            Fast charge timer: {fast_charge_timer}\n\
             \n\
             ═══ INPUT ═══\n\
-            USB voltage: {}mV\n\
-            USB good: {}\n\
-            Input curr. limit: {}mA\n\
-            ICO in progress: {}\n\
-            ICO limit in effect: {}mA\n\
-            DPM active: {}\n\
-            Input curr. limit active: {}\n\
+            USB voltage: {vbus_voltage}mV\n\
+            USB good: {vbus_good}\n\
+            Input curr. limit: {input_current_limit}mA\n\
+            ICO in progress: {input_current_optimizer}\n\
+            ICO limit in effect: {input_current_limit_in_effect}mA\n\
+            DPM active: {dynamic_power_management}\n\
+            Input curr. limit active: {input_current_limit_active}\n\
             \n\
             ═══ SYSTEM ═══\n\
-            SYS voltage: {}mV\n\
-            Power down voltage: {}mV\n\
-            Thermal regulation: {}\n\
+            SYS voltage: {sys_voltage}mV\n\
+            Power down voltage: {sys_power_down_voltage}mV\n\
+            Thermal regulation: {thermal_regulation}\n\
             \n\
             ═══ MODES & FEATURES ═══\n\
-            OTG enabled: {}\n\
-            HIZ mode: {}\n\
-            Battery load enabled: {}\n\
-            Boost frequency: {}\n\
-            Charging safety timer: {}\n\
-            Charging termination: {}\n\
-            Auto input detection: {}\n\
+            OTG enabled: {otg_enabled}\n\
+            HIZ mode: {hiz_mode}\n\
+            Battery load enabled: {bat_load_enabled}\n\
+            Boost frequency: {boost_freq}\n\
+            Charging safety timer: {charging_safety_timer_enabled}\n\
+            Charging termination: {charging_termination_enabled}\n\
+            Auto input detection: {automatic_input_detection_enabled}\n\
             \n\
             ═══ FAULTS ═══\n\
-            Watchdog fault: {}\n\
-            Boost fault: {}\n\
-            Charge fault: {:?}\n\
-            Battery fault: {}\n\
-            NTC fault: {}\n\
+            Watchdog fault: {watchdog_fault}\n\
+            Boost fault: {boost_fault}\n\
+            Charge fault: {charge_fault:?}\n\
+            Battery fault: {battery_fault}\n\
+            NTC fault: {ntc_fault}\n\
             \n\
             ═══ DEVICE INFO ═══\n\
-            Chip ID: {}\n\
-            Device config: {}\n\
-            Temperature profile: {}\n",
-            self.get_charge_status().await?,
-            is_vbus_present,
-            self.get_bus_status().await?,
-            self.is_power_good().await?,
-            self.is_charge_enabled().await?,
-            self.get_battery_voltage().await?,
-            self.get_battery_percentage().await?,
-            self.get_charge_current().await?,
-            self.get_temperature().await?,
-            self.get_ntc_status_string().await?,
-            self.get_fast_charge_current_limit().await?,
-            self.get_precharge_current().await?,
-            self.get_termination_current().await?,
-            self.get_charge_target_voltage().await?,
-            self.get_fast_charge_timer().await?,
-            self.get_vbus_voltage().await?,
-            self.is_vbus_good().await?,
-            self.get_input_current_limit().await?,
-            self.is_input_current_optimizer().await?,
-            self.get_input_current_limit_in_effect().await?,
-            self.is_dynamic_power_management().await?,
-            self.is_input_current_limit().await?,
-            self.get_sys_voltage().await?,
-            self.get_sys_power_down_voltage().await?,
-            if self.is_thermal_regulation_normal().await? {
-                "Normal"
-            } else {
-                "Active"
-            },
-            self.is_otg_enabled().await?,
-            self.is_hiz_mode().await?,
-            self.is_bat_load_enabled().await?,
-            self.get_boost_freq().await?,
-            self.is_charging_safety_timer_enabled().await?,
-            self.is_charging_termination_enabled().await?,
-            self.is_automatic_input_detection_enabled().await?,
-            self.is_watchdog_fault().await?,
-            self.is_boost_fault().await?,
-            self.get_charge_fault().await?,
-            self.is_battery_fault().await?,
-            self.is_ntc_fault().await?,
-            self.get_chip_id().await?,
-            self.get_device_config().await?,
-            if self.get_temperature_profile().await? {
-                "JEITA"
-            } else {
-                "Standard"
-            },
-        );
-        Ok(text)
+            Chip ID: {chip_id}\n\
+            Device config: {device_config}\n\
+            Temperature profile: {temperature_profile}\n"
+        ))
     }
 }

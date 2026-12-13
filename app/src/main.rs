@@ -78,11 +78,6 @@ async fn main(spawner: Spawner) {
         peripherals.GPIO2.degrade(),
     );
 
-    // Detect the connected SPI board model via I2C communication
-    {
-        detect_spi_model(&mut I2cDevice::new(i2c_bus)).await;
-    }
-
     // Create the GUI window for Slint's minimal software renderer
     let window = MinimalSoftwareWindow::new(RepaintBufferType::ReusedBuffer);
     let size = PhysicalSize::new(DISPLAY_WIDTH.into(), DISPLAY_HEIGHT.into());
@@ -93,8 +88,7 @@ async fn main(spawner: Spawner) {
     slint::platform::set_platform(backend).expect("set_platform failed");
 
     // Initialize the touchpad interface for user interactions
-    let touchpad =
-        { initialize_touchpad(I2cDevice::new(i2c_bus), peripherals.GPIO21.degrade()).await };
+    let touchpad = initialize_touchpad(I2cDevice::new(i2c_bus), peripherals.GPIO21.degrade()).await;
 
     // Initialize the display via SPI with DMA support
     let display = initialize_display(
@@ -131,15 +125,7 @@ async fn main(spawner: Spawner) {
     app_window.show().expect("UI show failed");
 
     // Initialize the PMU for battery charging control
-    let mut pmu = { initialize_pmu(I2cDevice::new(i2c_bus)).await };
-    // Populate initial battery percentage on the main screen
-    if let Ok(percentage) = pmu.get_battery_percentage().await {
-        app_window.set_battery_percentage(percentage as i32);
-    }
-    // Set initial charging state
-    if let Ok(charging_enabled) = pmu.is_charging().await {
-        app_window.set_charging(charging_enabled);
-    }
+    let pmu = initialize_pmu(I2cDevice::new(i2c_bus)).await;
 
     // Start the main event loop in the controller with the UI and PMU
     let mut controller = Controller::new(&app_window, pmu);
@@ -164,35 +150,6 @@ fn initialize_i2c(
         .into_async();
 
     // Wrap it in a Mutex for sharing between devices
-    static I2C_BUS: StaticCell<Mutex<CriticalSectionRawMutex, I2c<'static, Async>>> =
-        StaticCell::new();
+    static I2C_BUS: StaticCell<SharedI2cBus> = StaticCell::new();
     I2C_BUS.init(Mutex::new(i2c))
-}
-
-/// Detects the model of the connected SPI board via I2C communication.
-///
-/// This function probes known I2C addresses to identify the board variant.
-/// It helps in determining the correct driver configuration at runtime.
-///
-/// # Detection Strategy
-///
-/// - Checks address `0x15` first to confirm board presence
-/// - Then checks address `0x51` to distinguish between SPI and QSPI variants
-/// - Logs the detected model or error message
-///
-/// # Arguments
-///
-/// * `i2c` - An acquired I2C device handle from the shared bus
-async fn detect_spi_model<I: embedded_hal_async::i2c::I2c>(i2c: &mut I) {
-    // Try to communicate with a known I2C address to identify the board model
-    if i2c.write(0x15, &[]).await.is_ok() {
-        // Check a secondary address to distinguish between SPI and QSPI models
-        if i2c.write(0x51, &[]).await.is_ok() {
-            info!("Detected 1.91-inch SPI board model!");
-        } else {
-            info!("Detected 1.91-inch QSPI board model!");
-        }
-    } else {
-        log::error!("Unable to detect 1.91-inch touch board model!");
-    }
 }

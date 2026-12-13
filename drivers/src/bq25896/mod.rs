@@ -285,8 +285,8 @@ pub enum ExitBoostModeVolt {
 }
 
 /// BQ25896 driver. Works with any I2C bus that implements
-/// `embedded_hal::i2c::I2c` (see `blocking` module) or
-/// `embedded_hal_async::i2c::I2c` (see `asynch` module, requires `async` feature).
+/// `embedded_hal::i2c::I2c` (default) or
+/// `embedded_hal_async::i2c::I2c` (with the `async` feature).
 #[derive(Debug)]
 pub struct BQ25896<I2C> {
     pub(crate) i2c: I2C,
@@ -304,7 +304,4 @@ impl<I2C> BQ25896<I2C> {
     }
 }
 
-#[cfg(feature = "async")]
-pub mod asynch;
-#[cfg(not(feature = "async"))]
-pub mod blocking;
+mod driver;

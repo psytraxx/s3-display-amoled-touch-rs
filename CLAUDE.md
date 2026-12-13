@@ -128,7 +128,7 @@ All I2C devices share a single bus using `embassy_embedded_hal::shared_bus` with
 
 ### Async/Sync Boundary
 
-UI callbacks in Slint are synchronous, but the controller runs async. The `send_action()` function uses **non-blocking `try_send()`** to bridge this gap. If the channel is full, the action is dropped with an error log.
+UI callbacks in Slint are synchronous, but the controller runs async. The controller's `send_action()` uses **non-blocking `try_send()`** to bridge this gap. If the channel is full, the action is dropped with an error log.
 
 ### Touch Event Handling
 
@@ -139,9 +139,11 @@ Touch events require careful state management:
 
 ### Driver Features
 
-The `drivers` crate provides both sync and async APIs:
-- Use `async` feature flag to enable async methods
-- Both blocking (`BlockingRegisterDevice`) and async (`AsyncRegisterDevice`) register access patterns
+Each driver in the `drivers` crate has a single implementation (`<driver>/driver.rs`), written as async code:
+- With the `async` feature it compiles as-is against `embedded-hal-async` / `embedded-io-async`
+- Without it, `maybe_async::must_be_sync` strips `async`/`.await` to produce the blocking API against `embedded-hal` / `embedded-io`
+- `must_be_sync` cannot see inside macro invocations: never put `.await` inside `format!`, `info!`, etc. Bind the value with `let` first
+- CI runs clippy on both builds; check the blocking one locally with `cargo clippy -p drivers --features log-04`
 
 ### Logging
 
@@ -149,7 +151,7 @@ The `drivers` crate provides both sync and async APIs:
 
 ### Linker Configuration
 
-Custom linker setup in `app/build.rs` provides helpful error messages for common issues (missing defmt, scheduler problems, etc.). The `-Tlinkall.x` linker script must be last.
+`app/build.rs` only adds the `-Tlinkall.x` linker script, which must be last.
 
 ## Development Environment Setup
 
@@ -159,6 +161,5 @@ Custom linker setup in `app/build.rs` provides helpful error messages for common
 
 ## Hardware Notes
 
-- Board detection via I2C (address 0x15 for presence, 0x51 for SPI vs QSPI variant)
 - GPIO38 (PMICEN) must be set high to enable the power management IC
 - SPI driver is placed in RAM for performance (`ESP_HAL_PLACE_SPI_DRIVER_IN_RAM`)
