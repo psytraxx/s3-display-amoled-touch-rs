@@ -17,5 +17,15 @@
       "security"
     ],
     "automerge": true
-  }
+  },
+  "packageRules": [
+    {
+      "description": "embassy-embedded-hal's shared I2C bus takes its mutex type from embassy-sync, so the two must be updated together.",
+      "matchPackageNames": [
+        "embassy-sync",
+        "embassy-embedded-hal"
+      ],
+      "groupName": "embassy shared bus"
+    }
+  ]
 }
