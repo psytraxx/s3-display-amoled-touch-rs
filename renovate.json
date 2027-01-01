@@ -26,6 +26,13 @@
         "embassy-embedded-hal"
       ],
       "groupName": "embassy shared bus"
+    },
+    {
+      "description": "embassy-embedded-hal 0.6 still requires embassy-sync 0.8, so 0.9 can't compile. Remove this cap when a newer embassy-embedded-hal moves to a later embassy-sync.",
+      "matchPackageNames": [
+        "embassy-sync"
+      ],
+      "allowedVersions": "<0.9.0"
     }
   ]
 }
